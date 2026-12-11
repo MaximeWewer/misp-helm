@@ -169,6 +169,7 @@ Monitoring: from 3.0, `db_version` is frozen. Alert on `migrations_pending` and 
 - `misp-modules`: keep the service named `misp-modules` (the core image default) unless you override the `Plugin.*_services_url` settings.
 - `misp-guard`: provide a real `guard.config` (ruleset), otherwise filtering is non-functional (isolated from core).
 - From MISP 3.0, php-fpm runs as `www-data` instead of root, and the image makes every file in `app/Config` read-only on boot. The `misp-upgrade` init container removes `config.backup.php` on each start: once read-only, the pre-save copy of `config.php` fails and every request answers 500 (`Could not create config backup`).
+- The `backups` directory of the data volume is created by the kubelet as root, while the MISP 3.0 image runs as `www-data`: `wait-for-deps` (root, busybox) hands it over to uid 33 when `core.upgrade.backup.enabled` is set.
 
 {{ template "chart.requirementsSection" . }}
 

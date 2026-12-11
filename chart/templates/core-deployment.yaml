@@ -43,8 +43,19 @@ spec:
               {{- end }}
               until nc -z -w3 {{ include "misp.redis.host" . }} {{ .Values.externalRedis.port | default 6379 }}; do echo "waiting for Redis"; sleep 5; done
               echo "dependencies reachable."
+              {{- if and .Values.core.upgrade.enabled .Values.core.upgrade.backup.enabled }}
+              # The kubelet creates a new subPath directory as root 0755, and the
+              # MISP 3.0 image runs as www-data: hand the backup directory over.
+              chown 33:33 /backups && chmod 0750 /backups
+              {{- end }}
           securityContext:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          {{- if and .Values.core.upgrade.enabled .Values.core.upgrade.backup.enabled }}
+          volumeMounts:
+            - name: data
+              mountPath: /backups
+              subPath: backups
+          {{- end }}
         {{- if .Values.core.upgrade.enabled }}
         # Offline schema upgrade (MISP 3.0 attribute value conversion) before
         # php-fpm and the workers start. See files/upgrade.sh.
