@@ -104,6 +104,11 @@ def norm(v):
     return str(v)
 
 
+def is_enabled(v):
+    """MISP returns enabled as a bool or as "0"/"1" depending on the endpoint and version."""
+    return norm(v) not in ("", "0", "False", "false")
+
+
 def wait_ready():
     deadline = time.time() + WAIT_TIMEOUT
     while True:
@@ -162,7 +167,7 @@ def sync_taxonomies(cfg):
         if t is None:
             errors.append(f"taxonomy not found: {ns}")
             continue
-        if not t["enabled"]:
+        if not is_enabled(t["enabled"]):
             write("POST", f"taxonomies/enable/{t['id']}", {}, f"taxonomy enable: {ns}")
             if cfg.get("taxonomiesAddTags", True):
                 write("POST", f"taxonomies/addTag/{t['id']}", {}, f"taxonomy tags: {ns}")
@@ -170,7 +175,7 @@ def sync_taxonomies(cfg):
             log(f"  taxonomy ok: {ns}")
     if cfg.get("disableOtherTaxonomies"):
         for t in taxos:
-            if t["enabled"] and t["namespace"] not in wanted:
+            if is_enabled(t["enabled"]) and t["namespace"] not in wanted:
                 write("POST", f"taxonomies/disable/{t['id']}", {},
                       f"taxonomy disable: {t['namespace']}")
 
@@ -179,7 +184,8 @@ def sync_warninglists(cfg):
     if cfg.get("updateWarninglists"):
         write("POST", "warninglists/update", {}, "warninglists update")
     wanted = cfg.get("warninglists") or []
-    if not wanted:
+    disable_others = cfg.get("disableOtherWarninglists")
+    if not wanted and not disable_others:
         return
     lists = [w["Warninglist"] for w in (call("GET", "warninglists") or {}).get("Warninglists", [])]
     by_name = {w["name"]: w for w in lists}
@@ -188,13 +194,20 @@ def sync_warninglists(cfg):
         w = by_name.get(name)
         if w is None:
             errors.append(f"warninglist not found: {name}")
-        elif not w["enabled"]:
+        elif not is_enabled(w["enabled"]):
             todo.append(name)
         else:
             log(f"  warninglist ok: {name}")
     if todo:
         write("POST", "warninglists/toggleEnable", {"name": todo, "enabled": True},
               f"warninglists enable: {todo}")
+    if disable_others:
+        # A list removed from the values stays enabled otherwise: enabling is not
+        # enough to make the declared set authoritative.
+        extra = sorted(w["name"] for w in lists if is_enabled(w["enabled"]) and w["name"] not in wanted)
+        if extra:
+            write("POST", "warninglists/toggleEnable", {"name": extra, "enabled": False},
+                  f"warninglists disable: {extra}")
 
 
 def sync_noticelists(cfg):
@@ -209,7 +222,7 @@ def sync_noticelists(cfg):
         n = by_name.get(name)
         if n is None:
             errors.append(f"noticelist not found: {name}")
-        elif not n["enabled"]:
+        elif not is_enabled(n["enabled"]):
             # toggleEnable flips the state; only called on a disabled list.
             write("POST", f"noticelists/toggleEnable/{n['id']}", {},
                   f"noticelist enable: {name}")

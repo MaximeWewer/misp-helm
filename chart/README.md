@@ -98,7 +98,7 @@ helm upgrade --install misp . -n cti \
 |-----|--------|
 | `bootstrap.feeds` | Create/update feeds, matched on `url` then `name` (`enabled`, `caching_enabled`, `source_format`, ...). Unlisted feeds are untouched |
 | `bootstrap.taxonomies` | Enable these namespaces (and create their tags unless `taxonomiesAddTags: false`). `disableOtherTaxonomies` disables the rest |
-| `bootstrap.warninglists` / `noticelists` | Enable these lists by name. `updateWarninglists` / `updateNoticelists` / `updateGalaxies` pull the latest definitions first |
+| `bootstrap.warninglists` / `noticelists` | Enable these lists by name. `disableOtherWarninglists` disables the other warning lists. `updateWarninglists` / `updateNoticelists` / `updateGalaxies` pull the latest definitions first |
 | `bootstrap.serverSettings` | `setting: value` map applied with `/servers/serverSettingsEdit` |
 | `bootstrap.organisations` | Organisations created when missing (matched on `name`) |
 | `bootstrap.fetchOnSync` | Fetch + cache all enabled feeds at the end of each run |
@@ -165,6 +165,7 @@ With `networkPolicy.enabled`, the core also accepts port 443 from the chart pods
 |-----|------|---------|-------------|
 | bootstrap.backoffLimit | int | `6` |  |
 | bootstrap.disableOtherTaxonomies | bool | `false` |  |
+| bootstrap.disableOtherWarninglists | bool | `false` |  |
 | bootstrap.enabled | bool | `false` |  |
 | bootstrap.feeds | list | `[]` |  |
 | bootstrap.feedsSchedule | string | `""` |  |

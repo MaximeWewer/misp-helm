@@ -385,8 +385,14 @@ bootstrap:
   disableOtherTaxonomies: false
 
   # Warning lists to enable, by name. updateWarninglists pulls the latest lists first.
+  # Enabled lists only filter API exports that ask for it (restSearch enforceWarninglist:1).
+  # Measure the effect before enabling a list: "hostname" lists also match every subdomain
+  # (a Top N sites list drops IOCs hosted under duckdns.org, pages.dev...), and cloud or
+  # CDN lists can cover rentable compute (e.g. Akamai includes Linode).
   warninglists: []
   updateWarninglists: false
+  # Disable every enabled warning list not listed above (makes the list authoritative).
+  disableOtherWarninglists: false
   # Notice lists to enable, by name (e.g. gdpr).
   noticelists: []
   updateNoticelists: false

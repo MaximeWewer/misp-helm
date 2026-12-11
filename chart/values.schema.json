@@ -184,6 +184,7 @@
         "disableOtherTaxonomies": { "type": "boolean" },
         "warninglists": { "type": "array", "items": { "type": "string" } },
         "updateWarninglists": { "type": "boolean" },
+        "disableOtherWarninglists": { "type": "boolean" },
         "noticelists": { "type": "array", "items": { "type": "string" } },
         "updateNoticelists": { "type": "boolean" },
         "updateGalaxies": { "type": "boolean" },

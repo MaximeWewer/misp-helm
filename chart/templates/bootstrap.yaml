@@ -17,6 +17,7 @@ The script is idempotent: a re-run only writes differences.
       "disableOtherTaxonomies" $b.disableOtherTaxonomies
       "warninglists" $b.warninglists
       "updateWarninglists" $b.updateWarninglists
+      "disableOtherWarninglists" $b.disableOtherWarninglists
       "noticelists" $b.noticelists
       "updateNoticelists" $b.updateNoticelists
       "updateGalaxies" $b.updateGalaxies
