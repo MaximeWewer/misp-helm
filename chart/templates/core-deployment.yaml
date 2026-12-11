@@ -168,12 +168,19 @@ spec:
             - name: metrics
               containerPort: {{ .Values.metrics.core.port }}
               protocol: TCP
-          readinessProbe:
+          # Liveness only: a readiness probe here would take MISP out of its
+          # Service whenever the exporter stalls (seen after the MISP 3.0 upgrade,
+          # when php-fpm came up minutes after the exporter). While php-fpm is
+          # down the exporter still answers at once (phpfpm_up 0); a hung
+          # exporter is restarted on its own.
+          livenessProbe:
             httpGet:
               path: /metrics
               port: metrics
-            initialDelaySeconds: 10
+            initialDelaySeconds: 30
             periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 4
           resources:
             {{- toYaml .Values.metrics.core.resources | nindent 12 }}
         {{- end }}

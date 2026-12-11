@@ -112,12 +112,16 @@ spec:
             - name: metrics
               containerPort: {{ .Values.metrics.nginx.port }}
               protocol: TCP
-          readinessProbe:
+          # Liveness only, as for the core exporter: a stalled exporter must not
+          # take nginx out of its Service.
+          livenessProbe:
             httpGet:
               path: /metrics
               port: metrics
-            initialDelaySeconds: 10
+            initialDelaySeconds: 30
             periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 4
           resources:
             {{- toYaml .Values.metrics.nginx.resources | nindent 12 }}
         {{- end }}
