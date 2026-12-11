@@ -53,6 +53,7 @@ Per-key resolution when `config.existingSecret` is empty: inline `config.secrets
 - **`podSecurityContext.runAsNonRoot:false`** by default (misp-core runs nginx+php-fpm as root via supervisor) — harden after verifying the uids.
 - NetworkPolicy: core ingress restricted (`networkPolicy.coreAllowedFrom`), intra-app traffic limited. **Egress** DNS + intra-namespace; MISP **external feeds** need outbound egress via `networkPolicy.extraEgress`.
 - Secrets never in cleartext in the values: use `config.existingSecret` (ESO/Vault) in production.
+- `DISABLE_PRINTING_PLAINTEXT_CREDENTIALS=true` is always set on misp-core: otherwise the image prints the admin password on every start, and the admin key whenever it changes, to the container logs. Before 3.1.1 they were printed: rotate the admin password and key if your logs are collected.
 
 ## Configuration
 

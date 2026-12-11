@@ -2,7 +2,7 @@ apiVersion: v2
 name: misp
 description: MISP (threat intelligence sharing platform) — hardened Helm chart, operator-first deps (MariaDB via mariadb-operator, Redis via CloudPirates chart)
 type: application
-version: 3.1.0-11-12-2026
+version: 3.1.1-11-12-2026
 appVersion: "v3.0.0"
 home: https://www.misp-project.org/
 sources:

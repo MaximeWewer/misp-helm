@@ -49,6 +49,10 @@ sync, PHP tuning) is left to extraEnv / extraEnvFrom.
     secretKeyRef:
       name: {{ include "misp.secretName" . }}
       key: admin-key
+# The image echoes the admin password (every start) and a newly set admin key in
+# cleartext unless told not to: container logs usually end up in a log stack.
+- name: DISABLE_PRINTING_PLAINTEXT_CREDENTIALS
+  value: "true"
 # --- Crypto ---
 - name: GPG_PASSPHRASE
   valueFrom:
