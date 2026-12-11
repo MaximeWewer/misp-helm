@@ -55,6 +55,22 @@ core:
       keep: 2
     # Empty = core.resources.
     resources: {}
+  ## One MISP account per API consumer (Wazuh lists, IntelOwl, SOAR...) instead of
+  ## sharing the admin key: each gets the role it needs and its own key, revocable
+  ## alone. Applied by the misp-api-users init container on every misp-core start
+  ## (create the user, set the role, set the key; a key change disables the user's
+  ## previous keys). The REST API cannot take a chosen key, hence cake in the pod.
+  ## On a first install the users are created at the second misp-core start.
+  ##   email:            account (required)
+  ##   role:             role name or id (default "Read Only"); e.g. "User" to add
+  ##                     events and sightings
+  ##   orgId:            organisation id (default MISP.host_org_id)
+  ##   authKeySecretRef: {name, key} of a Secret holding a 40-character alphanumeric
+  ##                     key (required). Rotate: change the Secret, restart misp-core.
+  apiUsers: []
+  # - email: wazuh-cdb@misp.local
+  #   role: Read Only
+  #   authKeySecretRef: {name: misp-api-keys, key: wazuh}
 
 ## misp-nginx: web frontend. Terminates HTTP/HTTPS and forwards to misp-core over
 ## FastCGI (misp-core:fastcgiPort). Separate image since nginx was split out of core;

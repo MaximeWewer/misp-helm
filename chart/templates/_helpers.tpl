@@ -167,3 +167,20 @@ volumes:
     configMap:
       name: {{ printf "%s-bootstrap" (include "misp.fullname" $root) }}
 {{- end }}
+
+{{/*
+core.apiUsers as the JSON read by files/api-users.sh. Keys stay in their
+Secrets: each entry only names the env var (MISP_API_USER_KEY_<n>) that the
+misp-api-users init container fills from authKeySecretRef.
+*/}}
+{{- define "misp.apiUsersJson" -}}
+{{- $out := list -}}
+{{- range $i, $u := .Values.core.apiUsers -}}
+{{- if not $u.email -}}{{- fail (printf "core.apiUsers[%d].email is required" $i) -}}{{- end -}}
+{{- if not (and $u.authKeySecretRef $u.authKeySecretRef.name $u.authKeySecretRef.key) -}}
+{{- fail (printf "core.apiUsers[%d] (%s): authKeySecretRef.name and .key are required" $i $u.email) -}}
+{{- end -}}
+{{- $out = append $out (dict "email" $u.email "role" (toString ($u.role | default "Read Only")) "orgId" (toString ($u.orgId | default "")) "env" (printf "MISP_API_USER_KEY_%d" $i)) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end -}}

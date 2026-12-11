@@ -19,6 +19,9 @@ spec:
       {{- if .Values.core.upgrade.enabled }}
       annotations:
         checksum/upgrade: {{ .Files.Get "files/upgrade.sh" | sha256sum | trunc 16 }}
+        {{- if .Values.core.apiUsers }}
+        checksum/api-users: {{ printf "%s%s" (.Files.Get "files/api-users.sh") (include "misp.apiUsersJson" .) | sha256sum | trunc 16 }}
+        {{- end }}
       {{- end }}
       labels:
         app.kubernetes.io/component: core
@@ -97,6 +100,46 @@ spec:
             - name: data
               mountPath: /var/www/MISP/backups
               subPath: backups
+        {{- end }}
+        {{- if .Values.core.apiUsers }}
+        # One MISP account and auth key per API consumer (core.apiUsers), keys
+        # taken from Secrets. See files/api-users.sh.
+        - name: misp-api-users
+          image: {{ include "misp.image" (dict "img" .Values.core.image "root" .) | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["bash", "/api-users/api-users.sh"]
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          env:
+            {{- include "misp.coreEnv" . | nindent 12 }}
+            - name: API_USERS_FILE
+              value: /api-users/users.json
+            {{- range $i, $u := .Values.core.apiUsers }}
+            - name: {{ printf "MISP_API_USER_KEY_%d" $i }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $u.authKeySecretRef.name | quote }}
+                  key: {{ $u.authKeySecretRef.key | quote }}
+            {{- end }}
+          {{- include "misp.coreEnvFrom" . | nindent 10 }}
+          resources:
+            {{- toYaml (.Values.core.upgrade.resources | default .Values.core.resources) | nindent 12 }}
+          volumeMounts:
+            - name: api-users
+              mountPath: /api-users
+              readOnly: true
+            - name: data
+              mountPath: /var/www/MISP/app/files
+              subPath: files
+            - name: data
+              mountPath: /var/www/MISP/app/Config
+              subPath: config
+            - name: data
+              mountPath: /var/www/MISP/.gnupg
+              subPath: gnupg
+            - name: data
+              mountPath: /var/www/MISP/app/tmp/logs
+              subPath: logs
         {{- end }}
       containers:
         - name: misp-core
@@ -189,6 +232,12 @@ spec:
         - name: upgrade
           configMap:
             name: {{ printf "%s-upgrade" (include "misp.core.fullname" .) }}
+            defaultMode: 0555
+        {{- end }}
+        {{- if .Values.core.apiUsers }}
+        - name: api-users
+          configMap:
+            name: {{ printf "%s-api-users" (include "misp.core.fullname" .) }}
             defaultMode: 0555
         {{- end }}
         - name: data

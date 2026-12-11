@@ -1,0 +1,14 @@
+{{- if .Values.core.apiUsers }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-api-users" (include "misp.core.fullname" .) }}
+  labels:
+    app.kubernetes.io/component: core
+    {{- include "misp.labels" . | nindent 4 }}
+data:
+  api-users.sh: |
+    {{- .Files.Get "files/api-users.sh" | nindent 4 }}
+  users.json: |
+    {{- include "misp.apiUsersJson" . | nindent 4 }}
+{{- end }}

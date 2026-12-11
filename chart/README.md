@@ -120,6 +120,39 @@ bootstrap:
 
 With `networkPolicy.enabled`, the core also accepts port 443 from the chart pods so the Job can reach the API. Run the script locally against an instance with `DRY_RUN=true` to only log the writes it would make.
 
+## API users (one key per consumer)
+
+Tools that call the MISP API (SIEM list exports, enrichment, SOAR, another
+threat-intel platform) should not share the admin key: each gets its own account,
+with the role it needs, and a key that can be revoked alone. `core.apiUsers`
+declares them; the keys stay in your Secrets.
+
+```yaml
+core:
+  apiUsers:
+    - email: siem-export@misp.local       # read-only exports
+      authKeySecretRef: {name: misp-api-keys, key: siem}
+    - email: enrichment@misp.local
+      role: User                          # may add events and sightings
+      authKeySecretRef: {name: misp-api-keys, key: enrichment}
+```
+
+The `misp-api-users` init container applies them on every `misp-core` start: it
+creates a missing user (in `orgId`, default `MISP.host_org_id` or the first
+admin's organisation), sets the role (name or id, default `Read Only`) and sets
+the key with `cake User change_authkey`, which disables the user's previous
+keys. The REST API cannot take a chosen key, hence the init container. Keys must
+be 40 alphanumeric characters, for example
+`tr -dc A-Za-z0-9 </dev/urandom | head -c 40`.
+
+- Rotate a key: change the Secret, then restart `misp-core` (a Secret change does
+  not roll the pod by itself).
+- First install: MISP creates its schema when `misp-core` first starts, so the
+  users are created at the second start.
+- A wrong declaration (bad key, unknown role) is logged and skipped; it never
+  keeps MISP from starting.
+- Removing an entry does not delete or block the account: block it in MISP.
+
 ## Upgrading from MISP 2.5 to 3.0
 
 MISP 3.0 moves the attribute values to a value table. The conversion is **one-way**: the converted database no longer works with MISP 2.5, and the only way back is a backup. It runs offline, from `cake Admin runUpgrade`, which the image's boot-time `runUpdates` refuses to start while the instance is live.
@@ -145,6 +178,7 @@ Monitoring: from 3.0, `db_version` is frozen. Alert on `migrations_pending` and 
 | `core.image.tag` | `v3.0.0` | misp-core version |
 | `core.upgrade.enabled` / `core.upgrade.allowMajor` | `true` / `false` | Offline schema upgrade before core starts; `allowMajor` is required for the one-way 2.5 -> 3.0 conversion (see above) |
 | `core.upgrade.backup.enabled` / `keep` | `true` / `2` | Database dump to the data volume before an upgrade |
+| `core.apiUsers` | `[]` | One MISP account and key per API consumer (see API users) |
 | `nginx.image.tag` | `""` (→ appVersion) | misp-nginx frontend version (keep in lockstep with core) |
 | `nginx.tls.enabled` / `nginx.tls.autoGenerate` | `true` / `true` | Frontend TLS; auto self-signed cert unless `nginx.tls.existingSecret` is set |
 | `modules.enabled` / `modules.serviceName` | `true` / `misp-modules` | Modules (service name the image expects) |
@@ -233,6 +267,7 @@ Monitoring: from 3.0, `db_version` is frozen. Alert on `migrations_pending` and 
 | containerSecurityContext.capabilities.drop[0] | string | `"ALL"` |  |
 | containerSecurityContext.privileged | bool | `false` |  |
 | core.affinity | object | `{}` |  |
+| core.apiUsers | list | `[]` |  |
 | core.fastcgiPort | int | `9002` |  |
 | core.image.digest | string | `""` |  |
 | core.image.repository | string | `"ghcr.io/misp/misp-docker/misp-core"` |  |
