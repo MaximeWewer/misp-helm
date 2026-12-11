@@ -34,6 +34,16 @@ jobs:
           MODULES=$(echo "$ENV" | grep '^MODULES_TAG=' | cut -d= -f2 | tr -d '"')
           GUARD=$(echo "$ENV" | grep '^GUARD_TAG=' | cut -d= -f2 | tr -d '"')
           echo "core=${CORE}" >> $GITHUB_OUTPUT
+          # A new MISP major version (2.5 -> 3.0) converts the database one-way:
+          # flag it in the PR so that it is never merged as a routine bump.
+          CURRENT=$(sed -n '\#repository: ghcr.io/misp/misp-docker/misp-core#{n;s/.*tag: "\{0,1\}v\{0,1\}\([0-9]*\).*/\1/p}' chart/values.yaml)
+          NEW=$(echo "${CORE#v}" | cut -d. -f1)
+          if [ -n "$CURRENT" ] && [ -n "$NEW" ] && [ "$CURRENT" != "$NEW" ]; then
+            echo "major=true" >> $GITHUB_OUTPUT
+            echo "MAJOR version change: ${CURRENT} -> ${NEW}"
+          else
+            echo "major=false" >> $GITHUB_OUTPUT
+          fi
           echo "modules=${MODULES}" >> $GITHUB_OUTPUT
           echo "guard=${GUARD}" >> $GITHUB_OUTPUT
           echo "MISP core: ${CORE} | modules: ${MODULES} | guard: ${GUARD}"
@@ -116,7 +126,7 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: "chore: update versions to MISP ${{ steps.misp.outputs.core }}"
-          title: "chore: update versions to MISP ${{ steps.misp.outputs.core }}"
+          title: "chore: update versions to MISP ${{ steps.misp.outputs.core }}${{ steps.misp.outputs.major == 'true' && ' (MAJOR, one-way database upgrade)' || '' }}"
           body: |
             ## Automated version update
 
