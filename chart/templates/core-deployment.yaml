@@ -16,6 +16,10 @@ spec:
       {{- include "misp.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      {{- if .Values.core.upgrade.enabled }}
+      annotations:
+        checksum/upgrade: {{ .Files.Get "files/upgrade.sh" | sha256sum | trunc 16 }}
+      {{- end }}
       labels:
         app.kubernetes.io/component: core
         {{- include "misp.selectorLabels" . | nindent 8 }}
@@ -41,6 +45,48 @@ spec:
               echo "dependencies reachable."
           securityContext:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+        {{- if .Values.core.upgrade.enabled }}
+        # Offline schema upgrade (MISP 3.0 attribute value conversion) before
+        # php-fpm and the workers start. See files/upgrade.sh.
+        - name: misp-upgrade
+          image: {{ include "misp.image" (dict "img" .Values.core.image "root" .) | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["bash", "/upgrade/upgrade.sh"]
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          env:
+            {{- include "misp.coreEnv" . | nindent 12 }}
+            - name: ALLOW_MAJOR
+              value: {{ .Values.core.upgrade.allowMajor | quote }}
+            - name: BACKUP_ENABLED
+              value: {{ .Values.core.upgrade.backup.enabled | quote }}
+            - name: BACKUP_DIR
+              value: /var/www/MISP/backups
+            - name: BACKUP_KEEP
+              value: {{ .Values.core.upgrade.backup.keep | quote }}
+          {{- include "misp.coreEnvFrom" . | nindent 10 }}
+          resources:
+            {{- toYaml (.Values.core.upgrade.resources | default .Values.core.resources) | nindent 12 }}
+          volumeMounts:
+            - name: upgrade
+              mountPath: /upgrade
+              readOnly: true
+            - name: data
+              mountPath: /var/www/MISP/app/files
+              subPath: files
+            - name: data
+              mountPath: /var/www/MISP/app/Config
+              subPath: config
+            - name: data
+              mountPath: /var/www/MISP/.gnupg
+              subPath: gnupg
+            - name: data
+              mountPath: /var/www/MISP/app/tmp/logs
+              subPath: logs
+            - name: data
+              mountPath: /var/www/MISP/backups
+              subPath: backups
+        {{- end }}
       containers:
         - name: misp-core
           image: {{ include "misp.image" (dict "img" .Values.core.image "root" .) | quote }}
@@ -121,6 +167,12 @@ spec:
             {{- toYaml .Values.metrics.core.resources | nindent 12 }}
         {{- end }}
       volumes:
+        {{- if .Values.core.upgrade.enabled }}
+        - name: upgrade
+          configMap:
+            name: {{ printf "%s-upgrade" (include "misp.core.fullname" .) }}
+            defaultMode: 0555
+        {{- end }}
         - name: data
           {{- if .Values.persistence.enabled }}
           persistentVolumeClaim:

@@ -120,6 +120,20 @@ bootstrap:
 
 With `networkPolicy.enabled`, the core also accepts port 443 from the chart pods so the Job can reach the API. Run the script locally against an instance with `DRY_RUN=true` to only log the writes it would make.
 
+## Upgrading from MISP 2.5 to 3.0
+
+MISP 3.0 moves the attribute values to a value table. The conversion is **one-way**: the converted database no longer works with MISP 2.5, and the only way back is a backup. It runs offline, from `cake Admin runUpgrade`, which the image's boot-time `runUpdates` refuses to start while the instance is live.
+
+The chart runs it in the `misp-upgrade` init container of misp-core, before php-fpm and the background workers start, so nothing else writes to the database meanwhile:
+
+1. Upgrade the chart (core and nginx images move to v3 together). Without `core.upgrade.allowMajor`, the core pod stops in `Init:Error` and the `misp-upgrade` logs say that the conversion is pending: **nothing is changed**, and going back to the previous chart version brings MISP 2.5 back as it was.
+2. Set `core.upgrade.allowMajor: true`. The init container dumps the database to the data volume (`backups/misp-<date>.sql.gz`, `core.upgrade.backup`), then runs `runUpgrade`. Count minutes for a few million attributes, hours at 100 million; the instance is offline meanwhile. Besides the attributes, the `warninglist_entries` table is rebuilt too: with many warning lists enabled it holds millions of rows (measured: 7 minutes in all for 88,000 attributes and 6.3 million warning list entries, 4 of them on that table). If it stops, the next pod start carries on where it stopped.
+3. Once MISP is up, the background workers rebuild the correlations and copy the log history back. On a large instance this takes a while; then regenerate the top correlations (`cake Event generateTopCorrelations`).
+
+`allowMajor` can stay `true` afterwards: on a converted database the init container only reads the migration status. Later offline migrations (3.x) run without it. Requirements: MariaDB 10.11 or later (the chart default), about 3.5 times the attribute table in free database disk during the conversion, and a MariaDB memory limit at least 1 GiB above `innodb_buffer_pool_size` (table rebuilds get mysqld OOM-killed otherwise; the chart default is now 3Gi for a 2048M pool).
+
+Monitoring: from 3.0, `db_version` is frozen. Alert on `migrations_pending` and `migrations_failed` of `/servers/dbSchemaDiagnostic` instead.
+
 ## Main values
 
 | Key | Default | Description |
@@ -128,7 +142,9 @@ With `networkPolicy.enabled`, the core also accepts port 443 from the chart pods
 | `config.existingSecret` | `""` | Creds secret (otherwise generated) |
 | `config.secrets.*` | `""` | Inline creds (no secret manager / ArgoCD-safe); per key: inline > lookup > random |
 | `config.adminEmail` / `config.adminOrg` | `admin@admin.test` / `ORGNAME` | Initial admin |
-| `core.image.tag` | `v2.5.54` | misp-core version |
+| `core.image.tag` | `v3.0.0` | misp-core version |
+| `core.upgrade.enabled` / `core.upgrade.allowMajor` | `true` / `false` | Offline schema upgrade before core starts; `allowMajor` is required for the one-way 2.5 -> 3.0 conversion (see above) |
+| `core.upgrade.backup.enabled` / `keep` | `true` / `2` | Database dump to the data volume before an upgrade |
 | `nginx.image.tag` | `""` (→ appVersion) | misp-nginx frontend version (keep in lockstep with core) |
 | `nginx.tls.enabled` / `nginx.tls.autoGenerate` | `true` / `true` | Frontend TLS; auto self-signed cert unless `nginx.tls.existingSecret` is set |
 | `modules.enabled` / `modules.serviceName` | `true` / `misp-modules` | Modules (service name the image expects) |
@@ -152,6 +168,7 @@ With `networkPolicy.enabled`, the core also accepts port 443 from the chart pods
 - **`config.enableBackgroundUpdates: true`** (default) is required: the image's base schema lags the app, recent tables (e.g. `bookmarks`) are created by the updates at boot. Without it, authenticated endpoints return 500 (`MissingTableException`) until a manual `cake Admin runUpdates`. **Validated live on minikube** (`/servers/getVersion` → 200 after the updates are applied).
 - `misp-modules`: keep the service named `misp-modules` (the core image default) unless you override the `Plugin.*_services_url` settings.
 - `misp-guard`: provide a real `guard.config` (ruleset), otherwise filtering is non-functional (isolated from core).
+- From MISP 3.0, php-fpm runs as `www-data` instead of root, and the image makes every file in `app/Config` read-only on boot. The `misp-upgrade` init container removes `config.backup.php` on each start: once read-only, the pre-save copy of `config.php` fails and every request answers 500 (`Could not create config backup`).
 
 {{ template "chart.requirementsSection" . }}
 

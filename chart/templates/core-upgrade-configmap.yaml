@@ -1,0 +1,12 @@
+{{- if .Values.core.upgrade.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-upgrade" (include "misp.core.fullname" .) }}
+  labels:
+    app.kubernetes.io/component: core
+    {{- include "misp.labels" . | nindent 4 }}
+data:
+  upgrade.sh: |
+    {{- .Files.Get "files/upgrade.sh" | nindent 4 }}
+{{- end }}

@@ -17,7 +17,7 @@ imagePullSecrets: []
 core:
   image:
     repository: ghcr.io/misp/misp-docker/misp-core
-    tag: "v2.5.54"
+    tag: "v3.0.0"
     digest: ""
   replicas: 1
   # FastCGI port php-fpm listens on; misp-nginx forwards here (FASTCGI_LISTEN).
@@ -36,6 +36,25 @@ core:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  ## Offline schema upgrade, run by an init container before php-fpm and the
+  ## workers start (files/upgrade.sh). A normal boot only reads the migration
+  ## status (a few seconds). When migrations are pending it runs
+  ## `cake Admin runUpgrade`, which takes the instance offline until it ends:
+  ## minutes for a few million attributes, hours at 100 million.
+  upgrade:
+    enabled: true
+    # MISP 2.5 -> 3.0 converts the attribute values to a value table. It is
+    # ONE-WAY: the converted database no longer works with 2.5, the only way
+    # back is a backup. Without allowMajor, a 3.0 image on a 2.5 database stops
+    # in Init (misp-upgrade logs say why) and changes nothing.
+    allowMajor: false
+    # mariadb-dump of the MISP database to the data volume (subPath backups)
+    # before runUpgrade; the newest `keep` dumps are kept. Size the volume for it.
+    backup:
+      enabled: true
+      keep: 2
+    # Empty = core.resources.
+    resources: {}
 
 ## misp-nginx: web frontend. Terminates HTTP/HTTPS and forwards to misp-core over
 ## FastCGI (misp-core:fastcgiPort). Separate image since nginx was split out of core;
@@ -95,7 +114,7 @@ modules:
   serviceName: "misp-modules"
   image:
     repository: ghcr.io/misp/misp-docker/misp-modules
-    tag: "v3.1.6"
+    tag: "v3.1.7"
     digest: ""
   replicas: 1
   port: 6666
@@ -195,12 +214,15 @@ mariadb:
   storage:
     size: 10Gi
     storageClassName: ""
+  # Keep the memory limit at least 1 GiB above innodb_buffer_pool_size: table
+  # rebuilds (MISP 3.0 upgrade, ALTER TABLE) need memory beyond the buffer pool,
+  # and a pool as large as the limit gets mysqld OOM-killed mid-upgrade.
   resources:
     requests:
       cpu: 300m
       memory: 512Mi
     limits:
-      memory: 2Gi
+      memory: 3Gi
   # InnoDB tuning (mirrors the upstream misp-docker compose).
   myCnf: |
     [mariadb]
