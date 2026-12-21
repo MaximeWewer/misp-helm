@@ -176,7 +176,7 @@ Monitoring: from 3.0, `db_version` is frozen. Alert on `migrations_pending` and 
 | `config.existingSecret` | `""` | Creds secret (otherwise generated) |
 | `config.secrets.*` | `""` | Inline creds (no secret manager / ArgoCD-safe); per key: inline > lookup > random |
 | `config.adminEmail` / `config.adminOrg` | `admin@admin.test` / `ORGNAME` | Initial admin |
-| `core.image.tag` | `v3.0.0` | misp-core version |
+| `core.image.tag` | `v3.0.1` | misp-core version |
 | `core.upgrade.enabled` / `core.upgrade.allowMajor` | `true` / `false` | Offline schema upgrade before core starts; `allowMajor` is required for the one-way 2.5 -> 3.0 conversion (see above) |
 | `core.upgrade.backup.enabled` / `keep` | `true` / `2` | Database dump to the data volume before an upgrade |
 | `core.apiUsers` | `[]` | One MISP account and key per API consumer (see API users) |
@@ -272,7 +272,7 @@ Monitoring: from 3.0, `db_version` is frozen. Alert on `migrations_pending` and 
 | core.fastcgiPort | int | `9002` |  |
 | core.image.digest | string | `""` |  |
 | core.image.repository | string | `"ghcr.io/misp/misp-docker/misp-core"` |  |
-| core.image.tag | string | `"v3.0.0"` |  |
+| core.image.tag | string | `"v3.0.1"` |  |
 | core.nodeSelector | object | `{}` |  |
 | core.replicas | int | `1` |  |
 | core.resources.limits.cpu | string | `"2"` |  |
@@ -370,7 +370,7 @@ Monitoring: from 3.0, `db_version` is frozen. Alert on `migrations_pending` and 
 | modules.enabled | bool | `true` |  |
 | modules.image.digest | string | `""` |  |
 | modules.image.repository | string | `"ghcr.io/misp/misp-docker/misp-modules"` |  |
-| modules.image.tag | string | `"v3.1.7"` |  |
+| modules.image.tag | string | `"v3.1.9"` |  |
 | modules.nodeSelector | object | `{}` |  |
 | modules.port | int | `6666` |  |
 | modules.replicas | int | `1` |  |
